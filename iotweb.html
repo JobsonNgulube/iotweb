@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>IoT_4130Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:        #0D1B2A;
+      --surface:   #1A2B3C;
+      --card:      #1E3248;
+      --border:    rgba(255,255,255,0.07);
+      --cyan:      #00D4FF;
+      --cyan-dim:  rgba(0, 212, 255, 0.12);
+      --amber:     #FFB703;
+      --red:       #FF5252;
+      --green:     #00E676;
+      --text:      #E8F4FD;
+      --muted:     #607D8B;
+      --data-font: 'JetBrains Mono', monospace;
+      --ui-font:   'Inter', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--ui-font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 12px 12px 80px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* ─── HEADER ─── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 4px 16px;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(0,230,118,0.5); }
+      50%       { opacity: 0.7; transform: scale(1.3); box-shadow: 0 0 0 6px rgba(0,230,118,0); }
+    }
+    .live-dot.offline { background: var(--red); animation: none; }
+    .header h1 {
+      font-family: var(--data-font);
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.5px;
+    }
+    .header-ts {
+      font-family: var(--data-font);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* ─── CARDS ─── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+    .card-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .data-value {
+      font-family: var(--data-font);
+      font-size: 2.4rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text);
+    }
+    .data-unit {
+      font-family: var(--data-font);
+      font-size: 1rem;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-mini {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .stat-mini .label { font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+    .stat-mini .val { font-family: var(--data-font); font-size: 1.1rem; font-weight: 700; }
+
+    /* ─── SECTION BADGE ─── */
+    .section-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: var(--cyan-dim);
+      border-radius: 6px;
+      padding: 3px 8px;
+      margin-bottom: 14px;
+    }
+
+    /* ─── NAV ─── */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      padding: 0;
+      z-index: 100;
+    }
+    .bottom-nav-inner {
+      display: flex;
+      width: 100%;
+      max-width: 480px;
+    }
+    .nav-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 10px 4px 12px;
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-family: var(--ui-font);
+      font-size: 0.65rem;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+    .nav-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-btn.active { color: var(--cyan); }
+
+    /* ─── TABS ─── */
+    .tab { display: none; }
+    .tab.active { display: block; }
+
+    /* ─── GAUGE ─── */
+    .gauge-wrap {
+      position: relative;
+      width: 130px;
+      height: 80px;
+      margin: 8px auto 4px;
+      overflow: visible;
+    }
+    .gauge-wrap canvas { width: 130px !important; height: 80px !important; }
+    .gauge-center {
+      position: absolute;
+      bottom: 4px; left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--data-font);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* ─── TREND CHART ─── */
+    .chart-wrap { position: relative; height: 140px; margin-top: 8px; }
+
+    /* ─── LIGHT CONTROL ─── */
+    .light-card { text-align: center; padding: 28px 20px; }
+    .bulb-icon {
+      font-size: 64px;
+      transition: filter 0.3s;
+      display: block;
+      margin: 0 auto 20px;
+    }
+    .bulb-on  { filter: drop-shadow(0 0 16px rgba(255,183,3,0.6)); }
+    .bulb-off { filter: grayscale(1) opacity(0.35); }
+    .light-label {
+      font-family: var(--data-font);
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .toggle-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+    .toggle-label { font-size: 0.78rem; color: var(--muted); }
+    .switch { position: relative; display: inline-block; width: 54px; height: 30px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-track {
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,0.1);
+      border-radius: 30px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .slider-thumb {
+      position: absolute;
+      width: 22px; height: 22px;
+      top: 4px; left: 4px;
+      background: var(--muted);
+      border-radius: 50%;
+      transition: transform 0.3s, background 0.3s;
+      pointer-events: none;
+    }
+    input:checked ~ .slider-track { background: rgba(255,183,3,0.35); }
+    input:checked ~ .slider-thumb { transform: translateX(24px); background: var(--amber); }
+
+    /* ─── ALERTS ─── */
+    .alert-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 16px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+    .alert-ok   { background: rgba(0,230,118,0.08); border: 1px solid rgba(0,230,118,0.2); }
+    .alert-warn { background: rgba(255,183,3,0.08);  border: 1px solid rgba(255,183,3,0.2); }
+    .alert-high { background: rgba(255,82,82,0.08);  border: 1px solid rgba(255,82,82,0.2); }
+    .alert-icon { font-size: 1.1rem; flex-shrink: 0; }
+    .alert-body { flex: 1; }
+    .alert-title { font-weight: 600; margin-bottom: 2px; }
+    .alert-time  { font-family: var(--data-font); font-size: 0.7rem; color: var(--muted); }
+
+    /* responsive */
+    @media (max-width: 360px) {
+      .data-value { font-size: 1.9rem; }
+      .nav-btn { font-size: 0.6rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div class="live-dot" id="liveDot"></div>
+      <h1>IoT_4130Lab</h1>
+    </div>
+    <div class="header-ts" id="lastTimestamp">--:--</div>
+  </div>
+
+  <!-- HOME TAB -->
+  <div class="tab active" id="tab-home">
+    <div class="section-badge">Overview</div>
+    <div class="card">
+      <div class="card-label">Temperature</div>
+      <span class="data-value" id="homeTemp">--</span><span class="data-unit">°C</span>
+    </div>
+    <div class="card">
+      <div class="card-label">Humidity</div>
+      <span class="data-value" id="homeHum">--</span><span class="data-unit">%</span>
+    </div>
+    <div class="grid-2">
+      <div class="stat-mini">
+        <div class="label">Firebase</div>
+        <div class="val" id="fbStatus" style="color:var(--muted)">—</div>
+      </div>
+      <div class="stat-mini">
+        <div class="label">ESP32</div>
+        <div class="val" id="esp32Status" style="color:var(--muted)">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEMPERATURE TAB -->
+  <div class="tab" id="tab-temperature">
+    <div class="section-badge">Temperature</div>
+    <div class="card">
+      <div class="card-label">Current</div>
+      <span class="data-value" id="tempValue">--</span><span class="data-unit">°C</span>
+      <div class="gauge-wrap">
+        <canvas id="tempGauge"></canvas>
+        <span class="gauge-center" id="gaugeTempLabel">--</span>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="stat-mini">
+        <div class="label">Average</div>
+        <div class="val" id="avgTemp">-- °C</div>
+      </div>
+      <div class="stat-mini">
+        <div class="label">Range</div>
+        <div class="val" id="tempRange">-- / --</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-label">Trend (last 20)</div>
+      <div class="chart-wrap"><canvas id="tempChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- HUMIDITY TAB -->
+  <div class="tab" id="tab-humidity">
+    <div class="section-badge">Humidity</div>
+    <div class="card">
+      <div class="card-label">Current</div>
+      <span class="data-value" id="humValue">--</span><span class="data-unit">%</span>
+      <div class="gauge-wrap">
+        <canvas id="humGauge"></canvas>
+        <span class="gauge-center" id="gaugeHumLabel">--</span>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="stat-mini">
+        <div class="label">Average</div>
+        <div class="val" id="avgHum">-- %</div>
+      </div>
+      <div class="stat-mini">
+        <div class="label">Range</div>
+        <div class="val" id="humRange">-- / --</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-label">Trend (last 20)</div>
+      <div class="chart-wrap"><canvas id="humChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS TAB -->
+  <div class="tab" id="tab-analytics">
+    <div class="section-badge">Analytics</div>
+    <div class="grid-2">
+      <div class="stat-mini">
+        <div class="label">Max Temp</div>
+        <div class="val" id="maxTemp" style="color:var(--red)">-- °C</div>
+      </div>
+      <div class="stat-mini">
+        <div class="label">Min Temp</div>
+        <div class="val" id="minTemp" style="color:var(--cyan)">-- °C</div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:10px">
+      <div class="stat-mini">
+        <div class="label">Max Humidity</div>
+        <div class="val" id="maxHum" style="color:var(--red)">-- %</div>
+      </div>
+      <div class="stat-mini">
+        <div class="label">Min Humidity</div>
+        <div class="val" id="minHum" style="color:var(--cyan)">-- %</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-label">Combined Trend</div>
+      <div class="chart-wrap" style="height:180px"><canvas id="combinedChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- LIGHT TAB -->
+  <div class="tab" id="tab-light">
+    <div class="section-badge">Light Control</div>
+    <div class="card light-card">
+      <span class="bulb-icon bulb-off" id="bulbIcon">💡</span>
+      <div class="light-label" id="lightStatus">Light is OFF</div>
+      <div class="toggle-row">
+        <span class="toggle-label">OFF</span>
+        <label class="switch">
+          <input type="checkbox" id="lightSwitch">
+          <span class="slider-track"></span>
+          <span class="slider-thumb"></span>
+        </label>
+        <span class="toggle-label">ON</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALERTS TAB -->
+  <div class="tab" id="tab-alerts">
+    <div class="section-badge">Alerts</div>
+    <div id="alertList"></div>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <button class="nav-btn active" data-tab="home">
+      <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
+      Home
+    </button>
+    <button class="nav-btn" data-tab="temperature">
+      <svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 00-5 0v11.26a4.5 4.5 0 105 0z"/></svg>
+      Temp
+    </button>
+    <button class="nav-btn" data-tab="humidity">
+      <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>
+      Hum
+    </button>
+    <button class="nav-btn" data-tab="analytics">
+      <svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg>
+      Stats
+    </button>
+    <button class="nav-btn" data-tab="light">
+      <svg viewBox="0 0 24 24"><path d="M9 21h6M12 3a6 6 0 016 6c0 2.22-1.2 4.16-3 5.2V17H9v-2.8A6 6 0 016 9a6 6 0 016-6z"/></svg>
+      Light
+    </button>
+    <button class="nav-btn" data-tab="alerts">
+      <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
+      Alerts
+    </button>
+  </div>
+</nav>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCU7VgAcqdtlEdyXmbLI4yfWJLc6MDicLA",
+  authDomain: "dht11-lab.firebaseapp.com",
+  databaseURL: "https://dht11-lab-default-rtdb.firebaseio.com",
+  projectId: "dht11-lab",
+  storageBucket: "dht11-lab.appspot.com",
+  messagingSenderId: "",
+  appId: ""
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const dataRef = db.ref('iot_4130lab');
+
+let tempHistory = [], humHistory = [], timeLabels = [];
+let tempChart, humChart, combinedChart, tempGaugeChart, humGaugeChart;
+
+const $ = id => document.getElementById(id);
+
+function gaugeColor(ratio) {
+  if (ratio > 0.8) return '#FF5252';
+  if (ratio > 0.6) return '#FFB703';
+  if (ratio > 0.4) return '#00E676';
+  return '#00D4FF';
+}
+
+function createGauge(ctx, value, max) {
+  return new Chart(ctx, {
+    type: 'doughnut',
+    data: { datasets: [{ data: [value, max - value], backgroundColor: [gaugeColor(value/max), 'rgba(255,255,255,0.06)'], borderWidth: 0 }] },
+    options: { cutout: '76%', rotation: -90, circumference: 180, plugins: { tooltip: { enabled: false }, legend: { display: false } }, animation: { duration: 400 } }
+  });
+}
+
+function updateGauge(chart, value, max) {
+  if (!chart) return;
+  chart.data.datasets[0].data = [Math.max(0, value), Math.max(0, max - value)];
+  chart.data.datasets[0].backgroundColor = [gaugeColor(value/max), 'rgba(255,255,255,0.06)'];
+  chart.update('none');
+}
+
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  scales: {
+    x: { ticks: { color: '#607D8B', font: { size: 10, family: "'JetBrains Mono'" }, maxRotation: 0, maxTicksLimit: 6 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+    y: { ticks: { color: '#607D8B', font: { size: 10, family: "'JetBrains Mono'" } }, grid: { color: 'rgba(255,255,255,0.04)' } }
+  },
+  plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+  animation: { duration: 300 }
+};
+
+function createLineChart(ctx, color, yMax) {
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{ data: [], borderColor: color, backgroundColor: color + '18', fill: true, tension: 0.45, pointRadius: 0, borderWidth: 2 }] },
+    options: { ...chartDefaults, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, min: 0, max: yMax } } }
+  });
+}
+
+function updateLineChart(chart, labels, data) {
+  if (!chart) return;
+  chart.data.labels = labels;
+  chart.data.datasets[0].data = data;
+  chart.update('none');
+}
+
+function checkAlerts(temp, hum, time) {
+  const alerts = [];
+  if (temp > 35)  alerts.push({ cls: 'alert-high', icon: '🔥', title: `High temp: ${temp.toFixed(1)}°C`, time });
+  else if (temp < 15) alerts.push({ cls: 'alert-warn', icon: '❄️', title: `Low temp: ${temp.toFixed(1)}°C`, time });
+  if (hum > 80)   alerts.push({ cls: 'alert-high', icon: '💧', title: `High humidity: ${Math.round(hum)}%`, time });
+  else if (hum < 30) alerts.push({ cls: 'alert-warn', icon: '🏜️', title: `Low humidity: ${Math.round(hum)}%`, time });
+  if (!alerts.length) alerts.push({ cls: 'alert-ok', icon: '✅', title: 'All readings normal', time });
+  $('alertList').innerHTML = alerts.map(a =>
+    `<div class="alert-item ${a.cls}">
+      <span class="alert-icon">${a.icon}</span>
+      <div class="alert-body">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-time">${a.time}</div>
+      </div>
+    </div>`).join('');
+}
+
+dataRef.on('value', snap => {
+  const d = snap.val();
+  if (!d) return;
+  const temp  = d.temperature || 0;
+  const hum   = d.humidity || 0;
+  const light = d.light || 'OFF';
+  const ts    = d.timestamp || '--';
+
+  $('homeTemp').textContent = temp.toFixed(1);
+  $('homeHum').textContent  = Math.round(hum);
+  $('tempValue').textContent = temp.toFixed(1);
+  $('humValue').textContent  = Math.round(hum);
+  $('lastTimestamp').textContent = ts;
+
+  $('gaugeTempLabel').textContent = temp.toFixed(1) + '°';
+  $('gaugeHumLabel').textContent  = Math.round(hum) + '%';
+
+  $('esp32Status').textContent = 'Online';
+  $('esp32Status').style.color = 'var(--green)';
+
+  const isOn = light === 'ON';
+  $('lightSwitch').checked = isOn;
+  $('lightStatus').textContent = isOn ? 'Light is ON' : 'Light is OFF';
+  $('bulbIcon').className = isOn ? 'bulb-icon bulb-on' : 'bulb-icon bulb-off';
+
+  const now = new Date();
+  const t = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  tempHistory.push(temp); humHistory.push(hum); timeLabels.push(t);
+  if (tempHistory.length > 20) { tempHistory.shift(); humHistory.shift(); timeLabels.shift(); }
+
+  const avgT = tempHistory.reduce((a,b)=>a+b,0) / tempHistory.length;
+  const avgH = humHistory.reduce((a,b)=>a+b,0) / humHistory.length;
+  $('avgTemp').textContent = avgT.toFixed(1) + ' °C';
+  $('avgHum').textContent  = Math.round(avgH) + ' %';
+
+  const maxT = Math.max(...tempHistory), minT = Math.min(...tempHistory);
+  const maxH = Math.max(...humHistory),  minH = Math.min(...humHistory);
+  $('maxTemp').textContent = maxT.toFixed(1) + ' °C';
+  $('minTemp').textContent = minT.toFixed(1) + ' °C';
+  $('maxHum').textContent  = Math.round(maxH) + ' %';
+  $('minHum').textContent  = Math.round(minH) + ' %';
+  $('tempRange').textContent = minT.toFixed(1) + ' / ' + maxT.toFixed(1);
+  $('humRange').textContent  = Math.round(minH) + ' / ' + Math.round(maxH);
+
+  updateGauge(tempGaugeChart, temp, 50);
+  updateGauge(humGaugeChart, hum, 100);
+  updateLineChart(tempChart, timeLabels, tempHistory);
+  updateLineChart(humChart,  timeLabels, humHistory);
+
+  if (combinedChart) {
+    combinedChart.data.labels = timeLabels;
+    combinedChart.data.datasets[0].data = tempHistory;
+    combinedChart.data.datasets[1].data = humHistory;
+    combinedChart.update('none');
+  }
+
+  checkAlerts(temp, hum, ts || t);
+});
+
+firebase.database().ref('.info/connected').on('value', snap => {
+  const online = snap.val() === true;
+  $('fbStatus').textContent = online ? 'Connected' : 'Offline';
+  $('fbStatus').style.color = online ? 'var(--green)' : 'var(--red)';
+  const dot = $('liveDot');
+  dot.classList.toggle('offline', !online);
+});
+
+$('lightSwitch').addEventListener('change', () => {
+  dataRef.update({ light: $('lightSwitch').checked ? 'ON' : 'OFF' });
+});
+
+const navBtns = document.querySelectorAll('.nav-btn');
+const tabs    = document.querySelectorAll('.tab');
+navBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.tab;
+    tabs.forEach(t => t.classList.remove('active'));
+    navBtns.forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    btn.classList.add('active');
+    if (id === 'temperature') { tempChart?.resize(); tempGaugeChart?.resize(); }
+    if (id === 'humidity')    { humChart?.resize();  humGaugeChart?.resize(); }
+    if (id === 'analytics')   { combinedChart?.resize(); }
+  });
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  tempChart = createLineChart($('tempChart').getContext('2d'), '#00D4FF', 50);
+  humChart  = createLineChart($('humChart').getContext('2d'),  '#FFB703', 100);
+
+  combinedChart = new Chart($('combinedChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Temp °C', data: [], borderColor: '#00D4FF', backgroundColor: '#00D4FF18', fill: true, tension: 0.45, pointRadius: 0, borderWidth: 2 },
+        { label: 'Hum %',   data: [], borderColor: '#FFB703', backgroundColor: '#FFB70318', fill: true, tension: 0.45, pointRadius: 0, borderWidth: 2 }
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      plugins: { legend: { display: true, labels: { color: '#607D8B', font: { size: 11 }, boxWidth: 12 } }, tooltip: { mode: 'index' } },
+      scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, min: 0, max: 100 } }
+    }
+  });
+
+  tempGaugeChart = createGauge($('tempGauge').getContext('2d'), 0, 50);
+  humGaugeChart  = createGauge($('humGauge').getContext('2d'),  0, 100);
+});
+</script>
+</body>
+</html>
